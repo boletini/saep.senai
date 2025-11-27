@@ -1,0 +1,166 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model user {
+  id    Int     @id @default(autoincrement())
+  email String  @unique(map: "User_email_key")
+  name  String?
+}
+
+model alerta_estoque {
+  id_alerta         Int                           @id @default(autoincrement())
+  id_produto        Int
+  tipo_alerta       alerta_estoque_tipo_alerta
+  mensagem          String                        @db.Text
+  status_alerta     alerta_estoque_status_alerta? @default(Novo)
+  data_alerta       DateTime?                     @default(now()) @db.DateTime(0)
+  data_visualizacao DateTime?                     @db.DateTime(0)
+  produto           produto                       @relation(fields: [id_produto], references: [id_produto], onDelete: Cascade, onUpdate: NoAction, map: "fk_alerta_produto")
+
+  @@index([data_alerta], map: "idx_alerta_data")
+  @@index([id_produto], map: "idx_alerta_produto")
+  @@index([status_alerta], map: "idx_alerta_status")
+  @@index([tipo_alerta], map: "idx_alerta_tipo")
+}
+
+model categoria {
+  id_categoria  Int       @id @default(autoincrement())
+  nome          String    @unique(map: "nome") @db.VarChar(100)
+  descricao     String?   @db.Text
+  data_cadastro DateTime? @default(now()) @db.DateTime(0)
+  produto       produto[]
+
+  @@index([nome], map: "idx_categoria_nome")
+}
+
+model especificacao_tecnica {
+  id_especificacao    Int       @id @default(autoincrement())
+  id_produto          Int
+  tipo_especificacao  String    @db.VarChar(100)
+  valor_especificacao String    @db.VarChar(200)
+  unidade_medida      String?   @db.VarChar(20)
+  data_cadastro       DateTime? @default(now()) @db.DateTime(0)
+  produto             produto   @relation(fields: [id_produto], references: [id_produto], onDelete: Cascade, onUpdate: NoAction, map: "fk_especificacao_produto")
+
+  @@unique([id_produto, tipo_especificacao], map: "uk_especificacao")
+  @@index([id_produto], map: "idx_especificacao_produto")
+  @@index([tipo_especificacao], map: "idx_especificacao_tipo")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model movimentacao_estoque {
+  id_movimentacao   Int                                    @id @default(autoincrement())
+  id_produto        Int
+  id_usuario        Int
+  tipo_movimentacao movimentacao_estoque_tipo_movimentacao
+  quantidade        Int
+  observacao        String?                                @db.Text
+  data_movimentacao DateTime?                              @default(now()) @db.DateTime(0)
+  produto           produto                                @relation(fields: [id_produto], references: [id_produto], onDelete: NoAction, onUpdate: NoAction, map: "fk_movimentacao_produto")
+  usuario           usuario                                @relation(fields: [id_usuario], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "fk_movimentacao_usuario")
+
+  @@index([data_movimentacao], map: "idx_movimentacao_data")
+  @@index([id_produto], map: "idx_movimentacao_produto")
+  @@index([tipo_movimentacao], map: "idx_movimentacao_tipo")
+  @@index([id_usuario], map: "idx_movimentacao_usuario")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model produto {
+  id_produto            Int                     @id @default(autoincrement())
+  id_categoria          Int
+  codigo_produto        String                  @unique(map: "codigo_produto") @db.VarChar(50)
+  nome                  String                  @db.VarChar(200)
+  fabricante            String                  @db.VarChar(100)
+  preco                 Decimal                 @db.Decimal(10, 2)
+  quantidade_estoque    Int?                    @default(0)
+  estoque_minimo        Int?                    @default(5)
+  status                produto_status?         @default(Ativo)
+  data_cadastro         DateTime?               @default(now()) @db.DateTime(0)
+  data_atualizacao      DateTime?               @default(now()) @db.DateTime(0)
+  alerta_estoque        alerta_estoque[]
+  especificacao_tecnica especificacao_tecnica[]
+  movimentacao_estoque  movimentacao_estoque[]
+  categoria             categoria               @relation(fields: [id_categoria], references: [id_categoria], onDelete: NoAction, onUpdate: NoAction, map: "fk_produto_categoria")
+  variacao_produto      variacao_produto[]
+
+  @@index([id_categoria], map: "idx_produto_categoria")
+  @@index([codigo_produto], map: "idx_produto_codigo")
+  @@index([quantidade_estoque], map: "idx_produto_estoque")
+  @@index([fabricante], map: "idx_produto_fabricante")
+  @@index([nome], map: "idx_produto_nome")
+  @@index([status], map: "idx_produto_status")
+}
+
+model usuario {
+  id_usuario           Int                    @id @default(autoincrement())
+  nome                 String                 @db.VarChar(150)
+  email                String                 @unique(map: "email") @db.VarChar(150)
+  senha                String                 @db.VarChar(255)
+  nivel_acesso         usuario_nivel_acesso?  @default(Operador)
+  data_cadastro        DateTime?              @default(now()) @db.DateTime(0)
+  status               usuario_status?        @default(Ativo)
+  movimentacao_estoque movimentacao_estoque[]
+
+  @@index([email], map: "idx_usuario_email")
+  @@index([status], map: "idx_usuario_status")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model variacao_produto {
+  id_variacao              Int       @id @default(autoincrement())
+  id_produto               Int
+  cor                      String?   @db.VarChar(50)
+  capacidade_armazenamento String?   @db.VarChar(50)
+  codigo_variacao          String    @unique(map: "codigo_variacao") @db.VarChar(50)
+  quantidade_estoque       Int?      @default(0)
+  preco_adicional          Decimal?  @default(0.00) @db.Decimal(10, 2)
+  data_cadastro            DateTime? @default(now()) @db.DateTime(0)
+  produto                  produto   @relation(fields: [id_produto], references: [id_produto], onDelete: Cascade, onUpdate: NoAction, map: "fk_variacao_produto")
+
+  @@index([codigo_variacao], map: "idx_variacao_codigo")
+  @@index([cor], map: "idx_variacao_cor")
+  @@index([id_produto], map: "idx_variacao_produto")
+}
+
+enum alerta_estoque_tipo_alerta {
+  Estoque_Baixo   @map("Estoque Baixo")
+  Estoque_Zerado  @map("Estoque Zerado")
+  Estoque_Cr_tico @map("Estoque Crítico")
+}
+
+enum movimentacao_estoque_tipo_movimentacao {
+  Entrada
+  Sa_da     @map("Saída")
+  Ajuste
+  Devolu__o @map("Devolução")
+}
+
+enum usuario_nivel_acesso {
+  Administrador
+  Gerente
+  Operador
+}
+
+enum alerta_estoque_status_alerta {
+  Novo
+  Visualizado
+  Resolvido
+}
+
+enum usuario_status {
+  Ativo
+  Inativo
+}
+
+enum produto_status {
+  Ativo
+  Inativo
+  Descontinuado
+}
